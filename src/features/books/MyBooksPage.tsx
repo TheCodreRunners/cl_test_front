@@ -11,7 +11,9 @@ export function MyBooksPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    loadMyBooks()
+    if (!books?.length) {
+      loadMyBooks()
+    }
   }, [])
 
   const loadMyBooks = async () => {
@@ -19,6 +21,7 @@ export function MyBooksPage() {
       setIsLoading(true)
       setError(null)
       const data = await booksApi.listMyBooks()
+      console.log(data)
       setBooks(data)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Falha ao carregar seus livros'
@@ -32,7 +35,7 @@ export function MyBooksPage() {
   const handleRemoveFromMyBooks = async (bookId: string) => {
     try {
       await booksApi.removeFromMyBooks(bookId)
-      setBooks(books.filter(book => book.id !== bookId))
+      setBooks(books?.filter(book => book.id !== bookId))
       toast.success('Livro removido da sua lista!')
     } catch (err) {
       toast.error('Falha ao remover livro')
@@ -59,7 +62,8 @@ export function MyBooksPage() {
     )
   }
 
-  if (books.length === 0) {
+  if (!books?.length) {
+    console.log('Nenhum livro encontrado na lista',books)
     return (
       <EmptyState
         title="Nenhum livro na sua lista"
@@ -77,7 +81,7 @@ export function MyBooksPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {books.map((book) => (
+        {books?.map((book) => (
           <BookCard
             key={book.id}
             book={book}

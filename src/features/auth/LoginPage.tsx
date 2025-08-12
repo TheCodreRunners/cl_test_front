@@ -20,8 +20,11 @@ export function LoginPage() {
     try {
       await login(email, password)
       toast.success('Login realizado com sucesso!')
-      navigate('/')
-    } catch {
+      setTimeout(() => {
+        navigate('/my-books', { replace: true })
+      }, 100)
+    } catch (error) {
+      console.error('Erro no login:', error)
       toast.error('Falha no login')
     }
   }

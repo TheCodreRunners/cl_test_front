@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { storage } from '@/lib/storage';
+import { authApi } from './auth.api';
 
 interface User {
   id: string;
@@ -11,6 +12,7 @@ interface AuthState {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  isInitialized: boolean;
   error: string | null;
   
   login: (email: string, password: string) => Promise<void>;
@@ -24,50 +26,54 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
   isLoading: false,
+  isInitialized: false,
   error: null,
   
-  login: async (email: string, _password: string) => {
+  login: async (email: string, password: string) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const response = await authApi.login({ email, password });
       
-      const mockUser = {
-        id: '1',
-        name: 'Demo User',
-        email: email
-      };
-      const mockToken = 'mock-jwt-token-12345';
+      storage.set('token', response.token);
+      storage.set('user', response.user);
       
-      storage.set('token', mockToken);
-      storage.set('user', mockUser);
-      
-      set({ token: mockToken, user: mockUser, isLoading: false });
+      set({ token: response.token, user: response.user, isLoading: false });
     } catch (error: unknown) {
       console.error('Login error:', error);
-      const message = error instanceof Error ? error.message : 'Login failed';
+      let message = 'Login failed';
+      
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as { response?: { data?: { message?: string } } };
+        message = axiosError.response?.data?.message || message;
+      } else if (error instanceof Error) {
+        message = error.message;
+      }
+      
       set({ error: message, isLoading: false });
       throw error;
     }
   },
   
-  register: async (name: string, email: string, _password: string) => {
+  register: async (name: string, email: string, password: string) => {
     set({ isLoading: true, error: null });
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const response = await authApi.register({ name, email, password });
       
-      const mockUser = {
-        id: '1',
-        name: name,
-        email: email
-      };
-      const mockToken = 'mock-jwt-token-12345';
+      storage.set('token', response.token);
+      storage.set('user', response.user);
       
-      storage.set('token', mockToken);
-      storage.set('user', mockUser);
-      
-      set({ token: mockToken, user: mockUser, isLoading: false });
+      set({ token: response.token, user: response.user, isLoading: false });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Registration failed';
+      console.error('Register error:', error);
+      let message = 'Registration failed';
+      
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as { response?: { data?: { message?: string } } };
+        message = axiosError.response?.data?.message || message;
+      } else if (error instanceof Error) {
+        message = error.message;
+      }
+      
       set({ error: message, isLoading: false });
       throw error;
     }
@@ -76,7 +82,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     storage.remove('token');
     storage.remove('user');
-    set({ user: null, token: null, error: null });
+    set({ user: null, token: null, error: null, isInitialized: true });
   },
   
   initializeAuth: () => {
@@ -84,7 +90,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     const user = storage.get('user');
     
     if (token && user) {
-      set({ token, user });
+      set({ token, user, isInitialized: true });
+    } else {
+      set({ isInitialized: true });
     }
   },
   
